@@ -18,12 +18,17 @@ class Follow
     private ?User $follower = null;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?Wishlist $wishlist = null;
 
     // true = « ancienne participation » gardée en souvenir (événement passé)
     #[ORM\Column(options: ['default' => false])]
     private bool $archived = false;
+
+    // true = la liste était en souvenir, et le propriétaire vient de la réouvrir :
+    // on affiche « Reparticiper / Conserver en souvenir » en haut
+    #[ORM\Column(options: ['default' => false])]
+    private bool $pendingReopen = false;
 
     public function getId(): ?int
     {
@@ -62,6 +67,18 @@ class Follow
     public function setArchived(bool $archived): static
     {
         $this->archived = $archived;
+
+        return $this;
+    }
+
+    public function isPendingReopen(): bool
+    {
+        return $this->pendingReopen;
+    }
+
+    public function setPendingReopen(bool $pendingReopen): static
+    {
+        $this->pendingReopen = $pendingReopen;
 
         return $this;
     }

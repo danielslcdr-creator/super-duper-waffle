@@ -31,6 +31,10 @@ class Wishlist
     #[ORM\Column(length: 4)]
     private ?string $accessCode = null;
 
+    // true = le propriétaire a archivé sa liste (événement terminé)
+    #[ORM\Column(options: ['default' => false])]
+    private bool $archived = false;
+
     public function __construct()
     {
         $this->wishes = new ArrayCollection();
@@ -103,6 +107,18 @@ class Wishlist
     public function setAccessCode(string $accessCode): static
     {
         $this->accessCode = $accessCode;
+
+        return $this;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived;
+    }
+
+    public function setArchived(bool $archived): static
+    {
+        $this->archived = $archived;
 
         return $this;
     }
