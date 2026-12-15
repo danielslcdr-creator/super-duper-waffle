@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mes achats{% endblock %}
+
+{% block body %}
+    <h1>Mes achats</h1>
+
+    {% for message in app.flashes('success') %}
+        <p class="success">{{ message }}</p>
+    {% endfor %}
+
+    <ul>
+        {% for purchase in purchases %}
+            <li>
+                {{ purchase.wish.title }}
+                pour {{ purchase.wish.wishlist.owner.name }}
+                ({{ purchase.createdAt|date('d.m.Y') }})
+                <form method="post" action="{{ path('app_purchase_cancel', {id: purchase.id}) }}"
+                      onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ purchase.id) }}">
+                    <button type="submit">Annuler l'achat</button>
+                </form>
+            </li>
+        {% else %}
+            <li>Tu n'as encore rien acheté.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

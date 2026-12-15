@@ -6,6 +6,12 @@
     <h1>{{ wishlist.name }}</h1>
     <p>Wishlist de {{ wishlist.owner.name }}</p>
 
+    {% for type, messages in app.flashes(['success', 'error']) %}
+        {% for message in messages %}
+            <p class="{{ type }}">{{ message }}</p>
+        {% endfor %}
+    {% endfor %}
+
     {% if not app.user %}
         <p class="bandeau">Crée un compte pour participer à cette wishlist !</p>
     {% endif %}
@@ -13,17 +19,40 @@
     <ul>
         {% for wish in wishlist.wishes %}
             {% if wish.purchase is null %}
-                <li onclick="document.getElementById('popup').showModal()">
+                {# Cadeau disponible #}
+                <li {% if not app.user %}onclick="document.getElementById('popup').showModal()"{% endif %}>
                     {{ wish.title }}
                     {% if app.user %}
                         <p>{{ wish.description }}</p>
                     {% endif %}
+                    {% if app.user and app.user != wishlist.owner %}
+                        <form method="post" action="{{ path('app_wish_purchase', {id: wish.id}) }}"
+                              onsubmit="return confirm('Es-tu sûr de vouloir acheter « {{ wish.title|e('js') }} » ?')">
+                            <input type="hidden" name="_token" value="{{ csrf_token('purchase' ~ wish.id) }}">
+                            <button type="submit">Je l'achète</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% elseif app.user and wish.purchase.buyer == app.user %}
+                {# Acheté par moi : visible mais plus clair #}
+                <li class="achete">
+                    {{ wish.title }} — <em>Acheté par toi</em>
+                    <form method="post" action="{{ path('app_purchase_cancel', {id: wish.purchase.id}) }}"
+                          onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
+                        <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ wish.purchase.id) }}">
+                        <button type="submit">Annuler l'achat</button>
+                    </form>
                 </li>
             {% endif %}
+            {# Acheté par quelqu'un d'autre : on n'affiche rien #}
         {% else %}
             <li>Aucun cadeau pour l'instant.</li>
         {% endfor %}
     </ul>
+
+    {% if app.user %}
+        <a href="{{ path('app_my_purchases') }}">Voir mes achats</a>
+    {% endif %}
 
     {% if not app.user %}
         <dialog id="popup">
