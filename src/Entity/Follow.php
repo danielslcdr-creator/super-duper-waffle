@@ -21,6 +21,10 @@ class Follow
     #[ORM\JoinColumn(nullable: false)]
     private ?Wishlist $wishlist = null;
 
+    // true = « ancienne participation » gardée en souvenir (événement passé)
+    #[ORM\Column(options: ['default' => false])]
+    private bool $archived = false;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -46,6 +50,18 @@ class Follow
     public function setWishlist(?Wishlist $wishlist): static
     {
         $this->wishlist = $wishlist;
+
+        return $this;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived;
+    }
+
+    public function setArchived(bool $archived): static
+    {
+        $this->archived = $archived;
 
         return $this;
     }

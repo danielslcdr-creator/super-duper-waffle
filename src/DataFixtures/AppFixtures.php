@@ -65,7 +65,27 @@ class AppFixtures extends Fixture
         $achat->setCreatedAt(new \DateTimeImmutable());
         $manager->persist($achat);
 
-        // 6. On enregistre tout en base
+        // 6. Une liste pour Marie (Daniel ne la suit pas encore : à tester !)
+        $listeMarie = new Wishlist();
+        $listeMarie->setName('Anniversaire Marie');
+        $listeMarie->setOwner($marie);
+        $listeMarie->setAccessCode('5678');
+        $manager->persist($listeMarie);
+
+        $souhaitsMarie = [
+            ['Carnet de voyage en cuir', 'Format A5, couleur cognac'],
+            ['Cours de poterie', 'Un atelier découverte à Genève'],
+            ['Plaid en laine', 'Gris clair, grande taille'],
+        ];
+        foreach ($souhaitsMarie as [$titre, $description]) {
+            $souhait = new Wish();
+            $souhait->setTitle($titre);
+            $souhait->setDescription($description);
+            $souhait->setWishlist($listeMarie);
+            $manager->persist($souhait);
+        }
+
+        // 7. On enregistre tout en base
         $manager->flush();
     }
 }

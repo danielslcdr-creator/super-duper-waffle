@@ -4,7 +4,12 @@
 
 {% block body %}
     <h1>{{ wishlist.name }}</h1>
-    <p>Wishlist de {{ wishlist.owner.name }}</p>
+
+    {% if estProprietaire %}
+        <p>Ma liste</p>
+    {% else %}
+        <p>Wishlist de {{ wishlist.owner.name }}</p>
+    {% endif %}
 
     {% for type, messages in app.flashes(['success', 'error']) %}
         {% for message in messages %}
@@ -12,52 +17,94 @@
         {% endfor %}
     {% endfor %}
 
-    {% if not app.user %}
-        <p class="bandeau">Crée un compte pour participer à cette wishlist !</p>
-    {% endif %}
-
-    <ul>
-        {% for wish in wishlist.wishes %}
-            {% if wish.purchase is null %}
-                {# Cadeau disponible #}
-                <li {% if not app.user %}onclick="document.getElementById('popup').showModal()"{% endif %}>
+    {% if estProprietaire %}
+        {# ===== 1. Vue du propriétaire : TOUS ses souhaits, sans aucune info sur les achats ===== #}
+        <ul>
+            {% for wish in wishlist.wishes %}
+                <li>
                     {{ wish.title }}
-                    {% if app.user %}
+                    <p>{{ wish.description }}</p>
+                </li>
+            {% else %}
+                <li>Ta liste est vide pour l'instant.</li>
+            {% endfor %}
+        </ul>
+
+        <a href="{{ path('app_my_wishlists') }}">Retour à mes listes</a>
+
+    {% elseif estParticipant %}
+        {# ===== 2. Vue du participant : détails, achat, annulation ===== #}
+        <ul>
+            {% for wish in wishlist.wishes %}
+                {% if wish.purchase is null %}
+                    {# Cadeau disponible #}
+                    <li>
+                        {{ wish.title }}
                         <p>{{ wish.description }}</p>
-                    {% endif %}
-                    {% if app.user and app.user != wishlist.owner %}
                         <form method="post" action="{{ path('app_wish_purchase', {id: wish.id}) }}"
                               onsubmit="return confirm('Es-tu sûr de vouloir acheter « {{ wish.title|e('js') }} » ?')">
                             <input type="hidden" name="_token" value="{{ csrf_token('purchase' ~ wish.id) }}">
                             <button type="submit">Je l'achète</button>
                         </form>
-                    {% endif %}
-                </li>
-            {% elseif app.user and wish.purchase.buyer == app.user %}
-                {# Acheté par moi : visible mais plus clair #}
-                <li class="achete">
-                    {{ wish.title }} — <em>Acheté par toi</em>
-                    <form method="post" action="{{ path('app_purchase_cancel', {id: wish.purchase.id}) }}"
-                          onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
-                        <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ wish.purchase.id) }}">
-                        <button type="submit">Annuler l'achat</button>
-                    </form>
-                </li>
-            {% endif %}
-            {# Acheté par quelqu'un d'autre : on n'affiche rien #}
-        {% else %}
-            <li>Aucun cadeau pour l'instant.</li>
-        {% endfor %}
-    </ul>
+                    </li>
+                {% elseif wish.purchase.buyer == app.user %}
+                    {# Acheté par moi : visible mais plus clair #}
+                    <li class="achete">
+                        {{ wish.title }} — <em>Acheté par toi</em>
+                        <form method="post" action="{{ path('app_purchase_cancel', {id: wish.purchase.id}) }}"
+                              onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
+                            <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ wish.purchase.id) }}">
+                            <button type="submit">Annuler l'achat</button>
+                        </form>
+                    </li>
+                {% endif %}
+                {# Acheté par quelqu'un d'autre : on n'affiche rien #}
+            {% else %}
+                <li>Aucun cadeau pour l'instant.</li>
+            {% endfor %}
+        </ul>
 
-    {% if app.user %}
         <a href="{{ path('app_my_purchases') }}">Voir mes achats</a>
-    {% endif %}
+        <a href="{{ path('app_wishlist_unfollow', {id: wishlist.id}) }}">Ne plus suivre cette wishlist</a>
 
-    {% if not app.user %}
+    {% else %}
+        {# ===== 3. Code donné mais pas (encore) participant : titres seulement ===== #}
+        {% if app.user %}
+            <p class="bandeau">Participe à la wishlist de {{ wishlist.owner.name }} pour voir les détails et réserver un cadeau.</p>
+            <form method="post" action="{{ path('app_wishlist_follow', {id: wishlist.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('follow' ~ wishlist.id) }}">
+                <button type="submit">Participer à la wishlist de {{ wishlist.owner.name }}</button>
+            </form>
+        {% else %}
+            <p class="bandeau">
+                <a href="{{ path('app_login') }}">Connecte-toi</a> ou
+                <a href="{{ path('app_register') }}">crée un compte</a>
+                pour participer à la wishlist de {{ wishlist.owner.name }}.
+            </p>
+        {% endif %}
+
+        <ul>
+            {% for wish in wishlist.wishes %}
+                {% if wish.purchase is null %}
+                    <li onclick="document.getElementById('popup').showModal()">{{ wish.title }}</li>
+                {% endif %}
+            {% else %}
+                <li>Aucun cadeau pour l'instant.</li>
+            {% endfor %}
+        </ul>
+
         <dialog id="popup">
-            <p>Crée un compte pour participer à la wishlist de {{ wishlist.owner.name }} !</p>
-            <a href="{{ path('app_register') }}">Créer un compte</a>
+            {% if app.user %}
+                <p>Participe à la wishlist de {{ wishlist.owner.name }} pour voir les détails et réserver un cadeau !</p>
+                <form method="post" action="{{ path('app_wishlist_follow', {id: wishlist.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('follow' ~ wishlist.id) }}">
+                    <button type="submit">Participer</button>
+                </form>
+            {% else %}
+                <p>Connecte-toi ou crée un compte pour participer à la wishlist de {{ wishlist.owner.name }} !</p>
+                <a href="{{ path('app_login') }}">Se connecter</a>
+                <a href="{{ path('app_register') }}">Créer un compte</a>
+            {% endif %}
             <button onclick="this.closest('dialog').close()">Plus tard</button>
         </dialog>
     {% endif %}

@@ -1,0 +1,63 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Ne plus suivre{% endblock %}
+
+{% block body %}
+    <h1>Ne plus suivre « {{ wishlist.name }} »</h1>
+
+    {% set jeton = csrf_token('unfollow' ~ wishlist.id) %}
+
+    {% if etape == 'raison' %}
+        {# Étape 1 : pourquoi ? #}
+        <p>Pourquoi ne veux-tu plus suivre cette wishlist ?</p>
+
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ jeton }}">
+            <input type="hidden" name="raison" value="stop">
+            <button type="submit">Je ne veux plus suivre cette liste</button>
+        </form>
+
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ jeton }}">
+            <input type="hidden" name="raison" value="passe">
+            <button type="submit">Événement passé</button>
+        </form>
+
+    {% elseif etape == 'confirmer_stop' %}
+        {# Étape 2A : dernier avertissement, ses achats vont être annulés #}
+        <p>Tu as acheté des cadeaux sur cette liste :</p>
+        <ul>
+            {% for achat in mesAchats %}
+                <li>{{ achat.wish.title }}</li>
+            {% endfor %}
+        </ul>
+        <p>Si tu continues, <strong>ces achats seront annulés</strong>.</p>
+
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ jeton }}">
+            <input type="hidden" name="raison" value="stop">
+            <input type="hidden" name="choix" value="confirmer">
+            <button type="submit">Continuer</button>
+        </form>
+
+    {% elseif etape == 'choix_passe' %}
+        {# Étape 2B : événement passé, supprimer ou garder en souvenir ? #}
+        <p>L'événement est passé. Que veux-tu faire de ta participation ?</p>
+
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ jeton }}">
+            <input type="hidden" name="raison" value="passe">
+            <input type="hidden" name="choix" value="souvenir">
+            <button type="submit">Garder en souvenir</button>
+        </form>
+
+        <form method="post" onsubmit="return confirm('Supprimer définitivement cette participation ?')">
+            <input type="hidden" name="_token" value="{{ jeton }}">
+            <input type="hidden" name="raison" value="passe">
+            <input type="hidden" name="choix" value="supprimer">
+            <button type="submit">Supprimer définitivement</button>
+        </form>
+    {% endif %}
+
+    <a href="{{ path('app_wishlist_show', {id: wishlist.id}) }}">Annuler, revenir à la liste</a>
+{% endblock %}

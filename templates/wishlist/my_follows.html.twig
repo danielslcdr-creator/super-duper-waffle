@@ -1,0 +1,42 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mes participations{% endblock %}
+
+{% block body %}
+    <h1>Mes participations</h1>
+
+    {% for message in app.flashes('success') %}
+        <p class="success">{{ message }}</p>
+    {% endfor %}
+
+    <h2>Participations actuelles</h2>
+    <ul>
+        {% for follow in participations %}
+            <li>
+                <a href="{{ path('app_wishlist_show', {id: follow.wishlist.id}) }}">{{ follow.wishlist.name }}</a>
+                — de {{ follow.wishlist.owner.name }}
+            </li>
+        {% else %}
+            <li>Tu ne participes à aucune liste pour l'instant.</li>
+        {% endfor %}
+    </ul>
+
+    <h2>Anciennes participations</h2>
+    <ul>
+        {% for follow in anciennes %}
+            <li>
+                {{ follow.wishlist.name }} — de {{ follow.wishlist.owner.name }}
+                {% set mesCadeaux = follow.wishlist.wishes|filter(w => w.purchase and w.purchase.buyer == app.user) %}
+                {% if mesCadeaux|length > 0 %}
+                    <ul>
+                        {% for wish in mesCadeaux %}
+                            <li>Tu as offert : {{ wish.title }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </li>
+        {% else %}
+            <li>Aucune ancienne participation.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

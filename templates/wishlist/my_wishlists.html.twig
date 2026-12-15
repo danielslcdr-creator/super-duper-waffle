@@ -1,0 +1,40 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mes listes{% endblock %}
+
+{% block body %}
+    <h1>Mes listes</h1>
+
+    {% for message in app.flashes('success') %}
+        <p class="success">{{ message }}</p>
+    {% endfor %}
+
+    <ul>
+        {% for wishlist in wishlists %}
+            <li>
+                <a href="{{ path('app_wishlist_show', {id: wishlist.id}) }}">{{ wishlist.name }}</a>
+
+                {# Partager : affiche le message, sans changer le code #}
+                {% set message = 'Voici ma wishlist « ' ~ wishlist.name ~ ' » : '
+                    ~ url('app_wishlist_show', {id: wishlist.id})
+                    ~ ' — code d\'accès : ' ~ wishlist.accessCode %}
+                <details>
+                    <summary>Partager</summary>
+                    <textarea id="message-{{ wishlist.id }}" rows="3" cols="60" readonly>{{ message }}</textarea>
+                    <button onclick="navigator.clipboard.writeText(document.getElementById('message-{{ wishlist.id }}').value); this.textContent = 'Copié !'">
+                        Copier le message
+                    </button>
+                </details>
+
+                {# Changer le code : si la liste a fuité #}
+                <form method="post" action="{{ path('app_wishlist_regenerate_code', {id: wishlist.id}) }}"
+                      onsubmit="return confirm('Changer le code ? Ceux qui suivent déjà ta liste garderont l\'accès, mais l\'ancien message ne marchera plus.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('regenerate' ~ wishlist.id) }}">
+                    <button type="submit">Changer le code</button>
+                </form>
+            </li>
+        {% else %}
+            <li>Tu n'as pas encore de liste.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

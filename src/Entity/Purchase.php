@@ -17,7 +17,7 @@ class Purchase
     #[ORM\JoinColumn(nullable: false)]
     private ?User $buyer = null;
 
-    #[ORM\OneToOne(inversedBy: 'purchase', cascade: ['persist', 'remove'])]
+    #[ORM\OneToOne(inversedBy: 'purchase', cascade: ['persist'])]
     #[ORM\JoinColumn(nullable: false)]
     private ?Wish $wish = null;
 
