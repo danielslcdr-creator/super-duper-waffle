@@ -36,6 +36,7 @@ class AppFixtures extends Fixture
         $liste = new Wishlist();
         $liste->setName('Noël 2026');
         $liste->setOwner($daniel);
+        $liste->setAccessCode('1234');
         $manager->persist($liste);
 
         // 3. Deux souhaits dans cette liste

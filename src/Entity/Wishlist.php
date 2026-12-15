@@ -28,6 +28,9 @@ class Wishlist
     #[ORM\JoinColumn(nullable: false)]
     private ?User $owner = null;
 
+    #[ORM\Column(length: 4)]
+    private ?string $accessCode = null;
+
     public function __construct()
     {
         $this->wishes = new ArrayCollection();
@@ -88,6 +91,18 @@ class Wishlist
     public function setOwner(?User $owner): static
     {
         $this->owner = $owner;
+
+        return $this;
+    }
+
+    public function getAccessCode(): ?string
+    {
+        return $this->accessCode;
+    }
+
+    public function setAccessCode(string $accessCode): static
+    {
+        $this->accessCode = $accessCode;
 
         return $this;
     }
