@@ -16,6 +16,7 @@
         {% for wishlist in ouvertes %}
             <li>
                 <a href="{{ path('app_wishlist_show', {id: wishlist.id}) }}">{{ wishlist.name }}</a>
+                — {{ nbParticipants[wishlist.id] }} participant(s)
 
                 {# Partager : affiche le message, sans changer le code #}
                 {% set message = 'Voici ma wishlist « ' ~ wishlist.name ~ ' » : '
@@ -55,6 +56,7 @@
         {% for wishlist in archivees %}
             <li>
                 <a href="{{ path('app_wishlist_show', {id: wishlist.id}) }}">{{ wishlist.name }}</a>
+                — {{ nbParticipants[wishlist.id] }} participant(s)
 
                 {# Réouvrir #}
                 <form method="post" action="{{ path('app_wishlist_reopen', {id: wishlist.id}) }}">

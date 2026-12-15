@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\Wish;
 use App\Entity\Wishlist;
 use App\Form\WishType;
+use App\Security\Voter\WishlistVoter;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -97,10 +98,11 @@ class WishController extends AbstractController
     // Renvoie une redirection si c'est refusé, sinon null.
     private function verifierListeModifiable(Wishlist $wishlist): ?Response
     {
-        if ($wishlist->getOwner() !== $this->getUser()) {
-            throw $this->createAccessDeniedException();
-        }
-        if ($wishlist->isArchived()) {
+        // Le Voter : seul le propriétaire gère sa liste
+        $this->denyAccessUnlessGranted(WishlistVoter::MANAGE, $wishlist);
+
+        // Le Voter : liste archivée = plus de modification (message clair plutôt qu'une erreur)
+        if (!$this->isGranted(WishlistVoter::EDIT, $wishlist)) {
             $this->addFlash('error', 'Cette liste est archivée : réouvre-la pour la modifier.');
             return $this->redirectToRoute('app_wishlist_show', ['id' => $wishlist->getId()]);
         }

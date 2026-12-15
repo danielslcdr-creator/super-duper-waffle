@@ -3,6 +3,8 @@
 namespace App\Repository;
 
 use App\Entity\Purchase;
+use App\Entity\User;
+use App\Entity\Wishlist;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -14,6 +16,19 @@ class PurchaseRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Purchase::class);
+    }
+
+    // Les achats d'un utilisateur sur une liste (jointure Purchase -> Wish)
+    public function findByBuyerAndWishlist(User $buyer, Wishlist $wishlist): array
+    {
+        return $this->createQueryBuilder('p')
+            ->join('p.wish', 'w')
+            ->andWhere('p.buyer = :buyer')
+            ->andWhere('w.wishlist = :wishlist')
+            ->setParameter('buyer', $buyer)
+            ->setParameter('wishlist', $wishlist)
+            ->getQuery()
+            ->getResult();
     }
 
 //    /**

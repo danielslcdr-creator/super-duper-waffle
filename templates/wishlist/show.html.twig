@@ -45,6 +45,23 @@
             {% endfor %}
         </ul>
 
+        {# Les participants : noms seulement, jamais leurs achats #}
+        <h2>Participants ({{ participants|length }})</h2>
+        <ul>
+            {% for participant in participants %}
+                <li>
+                    {{ participant.follower.name }}
+                    <form method="post" action="{{ path('app_follow_remove', {id: participant.id}) }}"
+                          onsubmit="return confirm('Retirer {{ participant.follower.name|e('js') }} ? En supprimant ce participant, s\'il a des achats, ils seront remis dans la liste.')">
+                        <input type="hidden" name="_token" value="{{ csrf_token('remove_follow' ~ participant.id) }}">
+                        <button type="submit">Retirer</button>
+                    </form>
+                </li>
+            {% else %}
+                <li>Personne ne participe pour l'instant.</li>
+            {% endfor %}
+        </ul>
+
         <a href="{{ path('app_my_wishlists') }}">Retour à mes listes</a>
 
     {% elseif aUneParticipation %}
@@ -56,6 +73,11 @@
             </p>
         {% elseif estSouvenir %}
             <p class="bandeau">Tu gardes cette liste en souvenir : elle est en lecture seule.</p>
+            {# La liste est ouverte : il peut reparticiper sans retaper le code #}
+            <form method="post" action="{{ path('app_follow_rejoin', {id: follow.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('rejoin' ~ follow.id) }}">
+                <button type="submit">Reparticiper</button>
+            </form>
         {% endif %}
 
         <ul>

@@ -5,10 +5,35 @@
 {% block body %}
     <h1>Mes participations</h1>
 
-    {% for message in app.flashes('success') %}
-        <p class="success">{{ message }}</p>
+    {% for type, messages in app.flashes(['success', 'error']) %}
+        {% for message in messages %}
+            <p class="{{ type }}">{{ message }}</p>
+        {% endfor %}
     {% endfor %}
 
+    {# ===== Souvenirs dont la liste vient d'être réouverte par le propriétaire ===== #}
+    {% if remontees|length > 0 %}
+        <h2>Listes réouvertes</h2>
+        <ul>
+            {% for follow in remontees %}
+                <li>
+                    <a href="{{ path('app_wishlist_show', {id: follow.wishlist.id}) }}">{{ follow.wishlist.name }}</a>
+                    — de {{ follow.wishlist.owner.name }} : la liste est de nouveau ouverte !
+
+                    <form method="post" action="{{ path('app_follow_rejoin', {id: follow.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('rejoin' ~ follow.id) }}">
+                        <button type="submit">Reparticiper</button>
+                    </form>
+                    <form method="post" action="{{ path('app_follow_keep', {id: follow.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('keep' ~ follow.id) }}">
+                        <button type="submit">Conserver en souvenir</button>
+                    </form>
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {# ===== Participations actives ===== #}
     <h2>Participations actuelles</h2>
     <ul>
         {% for follow in participations %}
@@ -22,11 +47,14 @@
         {% endfor %}
     </ul>
 
+    {# ===== Souvenirs ===== #}
     <h2>Anciennes participations</h2>
     <ul>
         {% for follow in anciennes %}
             <li>
-                {{ follow.wishlist.name }} — de {{ follow.wishlist.owner.name }}
+                <a href="{{ path('app_wishlist_show', {id: follow.wishlist.id}) }}">{{ follow.wishlist.name }}</a>
+                — de {{ follow.wishlist.owner.name }}
+
                 {% set mesCadeaux = follow.wishlist.wishes|filter(w => w.purchase and w.purchase.buyer == app.user) %}
                 {% if mesCadeaux|length > 0 %}
                     <ul>
@@ -35,6 +63,23 @@
                         {% endfor %}
                     </ul>
                 {% endif %}
+
+                {# Reparticiper : seulement si le propriétaire n'a pas archivé la liste #}
+                {% if follow.wishlist.archived %}
+                    <p>Impossible de reparticiper, la liste est archivée par {{ follow.wishlist.owner.name }}.</p>
+                {% else %}
+                    <form method="post" action="{{ path('app_follow_rejoin', {id: follow.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('rejoin' ~ follow.id) }}">
+                        <button type="submit">Reparticiper</button>
+                    </form>
+                {% endif %}
+
+                {# Supprimer le souvenir : message de prévention toujours affiché #}
+                <form method="post" action="{{ path('app_follow_delete', {id: follow.id}) }}"
+                      onsubmit="return confirm('Supprimer ce souvenir ? En supprimant ce souvenir, tes achats repartiront dans la liste.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('delete_souvenir' ~ follow.id) }}">
+                    <button type="submit">Supprimer le souvenir</button>
+                </form>
             </li>
         {% else %}
             <li>Aucune ancienne participation.</li>
