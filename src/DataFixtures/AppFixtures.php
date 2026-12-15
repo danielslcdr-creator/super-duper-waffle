@@ -48,6 +48,7 @@ class AppFixtures extends Fixture
 
         $livre = new Wish();
         $livre->setTitle('L\'Étranger - Camus');
+        $livre->setDescription('Édition poche Folio');
         $livre->setWishlist($liste);
         $manager->persist($livre);
 

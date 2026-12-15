@@ -7,9 +7,12 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Util\TargetPathTrait;
 
 class WishlistController extends AbstractController
+
 {
+    use TargetPathTrait;
     #[Route('/wishlist/{id}', name: 'app_wishlist_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function show(Wishlist $wishlist, Request $request): Response
     {
@@ -31,7 +34,10 @@ class WishlistController extends AbstractController
                 'wishlist' => $wishlist,
             ]);
         }
-
+        // Visiteur non connecté : on note cette page comme page de retour
+        if (!$this->getUser()) {
+            $this->saveTargetPath($session, 'main', $request->getUri());
+        }
         // 3. Code OK : on affiche la liste
         return $this->render('wishlist/show.html.twig', [
             'wishlist' => $wishlist,
