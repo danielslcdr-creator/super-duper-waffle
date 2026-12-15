@@ -15,6 +15,7 @@
             <li>
                 <a href="{{ path('app_wishlist_show', {id: follow.wishlist.id}) }}">{{ follow.wishlist.name }}</a>
                 — de {{ follow.wishlist.owner.name }}
+                {% if follow.wishlist.archived %} <em>Événement terminé</em>{% endif %}
             </li>
         {% else %}
             <li>Tu ne participes à aucune liste pour l'instant.</li>

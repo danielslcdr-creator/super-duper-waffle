@@ -5,8 +5,10 @@
 {% block body %}
     <h1>Mes achats</h1>
 
-    {% for message in app.flashes('success') %}
-        <p class="success">{{ message }}</p>
+    {% for type, messages in app.flashes(['success', 'error']) %}
+        {% for message in messages %}
+            <p class="{{ type }}">{{ message }}</p>
+        {% endfor %}
     {% endfor %}
 
     <ul>
@@ -15,11 +17,15 @@
                 {{ purchase.wish.title }}
                 pour {{ purchase.wish.wishlist.owner.name }}
                 ({{ purchase.createdAt|date('d.m.Y') }})
-                <form method="post" action="{{ path('app_purchase_cancel', {id: purchase.id}) }}"
-                      onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
-                    <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ purchase.id) }}">
-                    <button type="submit">Annuler l'achat</button>
-                </form>
+                {% if purchase.wish.wishlist.archived or purchase.wish.wishlist.id in souvenirs %}
+                    — <em>Événement terminé</em>
+                {% else %}
+                    <form method="post" action="{{ path('app_purchase_cancel', {id: purchase.id}) }}"
+                          onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
+                        <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ purchase.id) }}">
+                        <button type="submit">Annuler l'achat</button>
+                    </form>
+                {% endif %}
             </li>
         {% else %}
             <li>Tu n'as encore rien acheté.</li>

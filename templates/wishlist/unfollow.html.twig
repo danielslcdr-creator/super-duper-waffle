@@ -41,8 +41,12 @@
         </form>
 
     {% elseif etape == 'choix_passe' %}
-        {# Étape 2B : événement passé, supprimer ou garder en souvenir ? #}
-        <p>L'événement est passé. Que veux-tu faire de ta participation ?</p>
+        {# Étape 2B : événement passé, garder en souvenir ou supprimer ? #}
+        {% if wishlist.archived %}
+            <p>L'événement est terminé. Que veux-tu faire de ta participation ?</p>
+        {% else %}
+            <p>L'événement est passé. Que veux-tu faire de ta participation ?</p>
+        {% endif %}
 
         <form method="post">
             <input type="hidden" name="_token" value="{{ jeton }}">
@@ -51,11 +55,14 @@
             <button type="submit">Garder en souvenir</button>
         </form>
 
-        <form method="post" onsubmit="return confirm('Supprimer définitivement cette participation ?')">
+        {# Message de prévention : toujours affiché, même sans achat #}
+        <p>En {{ wishlist.archived ? 'quittant cette liste' : 'supprimant ta participation' }},
+            tes achats repartiront dans la liste.</p>
+        <form method="post" onsubmit="return confirm('{{ wishlist.archived ? 'Quitter cette liste' : 'Supprimer définitivement ta participation' }} ? Tes achats repartiront dans la liste.')">
             <input type="hidden" name="_token" value="{{ jeton }}">
             <input type="hidden" name="raison" value="passe">
             <input type="hidden" name="choix" value="supprimer">
-            <button type="submit">Supprimer définitivement</button>
+            <button type="submit">{{ wishlist.archived ? 'Quitter la liste' : 'Supprimer définitivement' }}</button>
         </form>
     {% endif %}
 

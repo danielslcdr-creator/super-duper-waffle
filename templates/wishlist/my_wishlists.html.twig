@@ -5,6 +5,8 @@
 {% block body %}
     <h1>Mes listes</h1>
 
+    <a href="{{ path('app_wishlist_new') }}">Créer une nouvelle liste</a>
+
     {% for message in app.flashes('success') %}
         <p class="success">{{ message }}</p>
     {% endfor %}

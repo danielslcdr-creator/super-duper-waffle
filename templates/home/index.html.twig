@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1>Wishlist</h1>
+    <p>Crée ta liste de cadeaux, partage-la avec tes proches, et évitez les cadeaux en double.</p>
+
+    {% if app.user %}
+        <p>Bonjour {{ app.user.name }} !</p>
+        <ul>
+            <li><a href="{{ path('app_wishlist_new') }}">Créer une nouvelle liste</a></li>
+            <li><a href="{{ path('app_my_wishlists') }}">Voir mes listes</a></li>
+            <li><a href="{{ path('app_my_follows') }}">Les listes auxquelles je participe</a></li>
+        </ul>
+    {% else %}
+        <p>
+            <a href="{{ path('app_register') }}">Crée un compte</a> ou
+            <a href="{{ path('app_login') }}">connecte-toi</a> pour commencer.
+        </p>
+    {% endif %}
+{% endblock %}

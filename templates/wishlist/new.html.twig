@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouvelle liste{% endblock %}
+
+{% block body %}
+    <h1>Créer une nouvelle liste</h1>
+
+    <p>Le code d'accès à 4 chiffres sera généré automatiquement.</p>
+
+    {{ form_start(form) }}
+        {{ form_row(form.name) }}
+        <button type="submit">Créer la liste</button>
+    {{ form_end(form) }}
+
+    <a href="{{ path('app_my_wishlists') }}">Retour à mes listes</a>
+{% endblock %}

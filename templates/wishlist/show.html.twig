@@ -19,11 +19,26 @@
 
     {% if estProprietaire %}
         {# ===== 1. Vue du propriétaire : TOUS ses souhaits, sans aucune info sur les achats ===== #}
+        {% if not wishlist.archived %}
+            <a href="{{ path('app_wish_new', {id: wishlist.id}) }}">Ajouter un souhait</a>
+        {% endif %}
+
         <ul>
             {% for wish in wishlist.wishes %}
                 <li>
                     {{ wish.title }}
                     <p>{{ wish.description }}</p>
+                    {% if wish.link %}<p><a href="{{ wish.link }}" target="_blank" rel="noopener">Voir le lien</a></p>{% endif %}
+
+                    {% if not wishlist.archived %}
+                        <a href="{{ path('app_wish_edit', {id: wish.id}) }}">Modifier</a>
+                        {# Message de prévention toujours affiché : le propriétaire ne doit pas savoir si c'est réservé #}
+                        <form method="post" action="{{ path('app_wish_delete', {id: wish.id}) }}"
+                              onsubmit="return confirm('Supprimer « {{ wish.title|e('js') }} » ? Si quelqu\'un l\'a réservé, sa réservation sera annulée.')">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete_wish' ~ wish.id) }}">
+                            <button type="submit">Supprimer</button>
+                        </form>
+                    {% endif %}
                 </li>
             {% else %}
                 <li>Ta liste est vide pour l'instant.</li>
@@ -32,8 +47,17 @@
 
         <a href="{{ path('app_my_wishlists') }}">Retour à mes listes</a>
 
-    {% elseif estParticipant %}
-        {# ===== 2. Vue du participant : détails, achat, annulation ===== #}
+    {% elseif aUneParticipation %}
+        {# ===== 2. Vue du participant (actif ou en souvenir) ===== #}
+        {% if wishlist.archived %}
+            <p class="bandeau">
+                Événement terminé : la liste est en lecture seule.
+                <a href="{{ path('app_wishlist_new') }}">Crée ta propre wishlist !</a>
+            </p>
+        {% elseif estSouvenir %}
+            <p class="bandeau">Tu gardes cette liste en souvenir : elle est en lecture seule.</p>
+        {% endif %}
+
         <ul>
             {% for wish in wishlist.wishes %}
                 {% if wish.purchase is null %}
@@ -41,21 +65,26 @@
                     <li>
                         {{ wish.title }}
                         <p>{{ wish.description }}</p>
-                        <form method="post" action="{{ path('app_wish_purchase', {id: wish.id}) }}"
-                              onsubmit="return confirm('Es-tu sûr de vouloir acheter « {{ wish.title|e('js') }} » ?')">
-                            <input type="hidden" name="_token" value="{{ csrf_token('purchase' ~ wish.id) }}">
-                            <button type="submit">Je l'achète</button>
-                        </form>
+                        {% if wish.link %}<p><a href="{{ wish.link }}" target="_blank" rel="noopener">Voir le lien</a></p>{% endif %}
+                        {% if not lectureSeule %}
+                            <form method="post" action="{{ path('app_wish_purchase', {id: wish.id}) }}"
+                                  onsubmit="return confirm('Es-tu sûr de vouloir acheter « {{ wish.title|e('js') }} » ?')">
+                                <input type="hidden" name="_token" value="{{ csrf_token('purchase' ~ wish.id) }}">
+                                <button type="submit">Je l'achète</button>
+                            </form>
+                        {% endif %}
                     </li>
                 {% elseif wish.purchase.buyer == app.user %}
                     {# Acheté par moi : visible mais plus clair #}
                     <li class="achete">
                         {{ wish.title }} — <em>Acheté par toi</em>
-                        <form method="post" action="{{ path('app_purchase_cancel', {id: wish.purchase.id}) }}"
-                              onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
-                            <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ wish.purchase.id) }}">
-                            <button type="submit">Annuler l'achat</button>
-                        </form>
+                        {% if not lectureSeule %}
+                            <form method="post" action="{{ path('app_purchase_cancel', {id: wish.purchase.id}) }}"
+                                  onsubmit="return confirm('Es-tu sûr de vouloir annuler cet achat ?')">
+                                <input type="hidden" name="_token" value="{{ csrf_token('cancel' ~ wish.purchase.id) }}">
+                                <button type="submit">Annuler l'achat</button>
+                            </form>
+                        {% endif %}
                     </li>
                 {% endif %}
                 {# Acheté par quelqu'un d'autre : on n'affiche rien #}
@@ -65,7 +94,9 @@
         </ul>
 
         <a href="{{ path('app_my_purchases') }}">Voir mes achats</a>
-        <a href="{{ path('app_wishlist_unfollow', {id: wishlist.id}) }}">Ne plus suivre cette wishlist</a>
+        {% if not estSouvenir %}
+            <a href="{{ path('app_wishlist_unfollow', {id: wishlist.id}) }}">Ne plus suivre cette wishlist</a>
+        {% endif %}
 
     {% else %}
         {# ===== 3. Code donné mais pas (encore) participant : titres seulement ===== #}

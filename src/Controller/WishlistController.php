@@ -7,6 +7,7 @@ use App\Entity\Purchase;
 use App\Entity\Wish;
 use App\Entity\User;
 use App\Entity\Wishlist;
+use App\Form\WishlistType;
 use App\Repository\FollowRepository;
 use App\Repository\PurchaseRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,13 +23,50 @@ class WishlistController extends AbstractController
 {
     use TargetPathTrait;
 
+    #[Route('/wishlist/new', name: 'app_wishlist_new', methods: ['GET', 'POST'])]
+    #[IsGranted('ROLE_USER')]
+    public function new(Request $request, EntityManagerInterface $em, #[CurrentUser] User $user): Response
+    {
+        $wishlist = new Wishlist();
+        $form = $this->createForm(WishlistType::class, $wishlist);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            // Ce que l'utilisateur ne choisit pas : le propriétaire et le code d'accès
+            $wishlist->setOwner($user);
+            $wishlist->setAccessCode($this->genererCode());
+            $em->persist($wishlist);
+            $em->flush();
+
+            $this->addFlash('success', 'Ta liste « ' . $wishlist->getName() . ' » est créée. Ajoute tes premiers souhaits !');
+            return $this->redirectToRoute('app_wishlist_show', ['id' => $wishlist->getId()]);
+        }
+
+        return $this->render('wishlist/new.html.twig', [
+            'form' => $form,
+        ]);
+    }
+
     #[Route('/wishlist/{id}', name: 'app_wishlist_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function show(Wishlist $wishlist, Request $request, FollowRepository $followRepository): Response
     {
         $session = $request->getSession();
         $cle = 'wishlist_access_' . $wishlist->getId();
 
-        // 1. Le visiteur vient d'envoyer un code
+        // 1. Qui regarde ? (propriétaire / participant actif ou en souvenir / autre)
+        $user = $this->getUser();
+        $estProprietaire = $user && $wishlist->getOwner() === $user;
+        $follow = $user ? $followRepository->findOneBy(['follower' => $user, 'wishlist' => $wishlist]) : null;
+        $aUneParticipation = $follow !== null;
+
+        // 2. Liste archivée et jamais participé : événement terminé (ni code, ni liste)
+        if ($wishlist->isArchived() && !$estProprietaire && !$aUneParticipation) {
+            return $this->render('wishlist/ended.html.twig', [
+                'wishlist' => $wishlist,
+            ]);
+        }
+
+        // 3. Le visiteur vient d'envoyer un code
         if ($request->isMethod('POST')) {
             if ($request->request->get('code') === $wishlist->getAccessCode()) {
                 $session->set($cle, true);
@@ -37,14 +75,8 @@ class WishlistController extends AbstractController
             $this->addFlash('error', 'Code incorrect.');
         }
 
-        // 2. Qui regarde ? (propriétaire / participant / autre)
-        $user = $this->getUser();
-        $estProprietaire = $user && $wishlist->getOwner() === $user;
-        $follow = $user ? $followRepository->findOneBy(['follower' => $user, 'wishlist' => $wishlist]) : null;
-        $estParticipant = $follow && !$follow->isArchived();
-
-        // 3. Ni propriétaire, ni participant, ni code donné : on demande le code
-        if (!$estProprietaire && !$estParticipant && !$session->get($cle)) {
+        // 4. Ni propriétaire, ni participant (actif ou souvenir), ni code donné : on demande le code
+        if (!$estProprietaire && !$aUneParticipation && !$session->get($cle)) {
             return $this->render('wishlist/code.html.twig', [
                 'wishlist' => $wishlist,
             ]);
@@ -55,11 +87,17 @@ class WishlistController extends AbstractController
             $this->saveTargetPath($session, 'main', $request->getUri());
         }
 
-        // 4. On affiche la liste (le template choisit la vue)
+        // 5. Lecture seule : liste archivée par le propriétaire OU gardée en souvenir
+        $estSouvenir = $follow && $follow->isArchived();
+        $lectureSeule = $wishlist->isArchived() || $estSouvenir;
+
+        // 6. On affiche la liste (le template choisit la vue)
         return $this->render('wishlist/show.html.twig', [
             'wishlist' => $wishlist,
             'estProprietaire' => $estProprietaire,
-            'estParticipant' => $estParticipant,
+            'aUneParticipation' => $aUneParticipation,
+            'estSouvenir' => $estSouvenir,
+            'lectureSeule' => $lectureSeule,
         ]);
     }
 
@@ -78,6 +116,12 @@ class WishlistController extends AbstractController
             return $retour;
         }
 
+        // Liste archivée : plus de nouvelle participation
+        if ($wishlist->isArchived()) {
+            $this->addFlash('error', 'Cet événement est terminé.');
+            return $retour;
+        }
+
         // Il faut avoir donné le bon code pour pouvoir participer
         if (!$request->getSession()->get('wishlist_access_' . $wishlist->getId())) {
             throw $this->createAccessDeniedException();
@@ -87,6 +131,7 @@ class WishlistController extends AbstractController
         if ($follow) {
             // Ancienne participation gardée en souvenir : on la réactive
             $follow->setArchived(false);
+            $follow->setPendingReopen(false);
         } else {
             $follow = new Follow();
             $follow->setFollower($user);
@@ -117,7 +162,8 @@ class WishlistController extends AbstractController
         }
 
         // Étape 1 (GET) : pourquoi ne plus suivre ?
-        $etape = 'raison';
+        // Liste archivée : l'événement est forcément passé, on saute la question
+        $etape = $wishlist->isArchived() ? 'choix_passe' : 'raison';
 
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('unfollow' . $wishlist->getId(), $request->request->get('_token'))) {
@@ -147,9 +193,14 @@ class WishlistController extends AbstractController
             // Raison B : « Événement passé »
             if ($raison === 'passe') {
                 if ($choix === 'supprimer') {
-                    $em->remove($follow);   // les achats restent dans « Mes achats »
+                    // Même règle que « Je ne veux plus suivre » : les achats repartent dans la liste
+                    foreach ($mesAchats as $achat) {
+                        $em->remove($achat);
+                    }
+                    $em->remove($follow);
                     $em->flush();
-                    $this->addFlash('success', 'Participation supprimée.');
+                    $this->addFlash('success', 'Participation supprimée.'
+                        . ($mesAchats ? ' Tes achats sont repartis dans la liste.' : ''));
                     return $this->redirectToRoute('app_my_follows');
                 }
                 if ($choix === 'souvenir') {
@@ -194,6 +245,12 @@ class WishlistController extends AbstractController
             return $retour;
         }
 
+        // Lecture seule : liste archivée par le propriétaire OU gardée en souvenir
+        if ($wishlist->isArchived() || $follow->isArchived()) {
+            $this->addFlash('error', 'Événement terminé, plus d\'achat possible.');
+            return $retour;
+        }
+
         // 4. Déjà acheté par quelqu'un d'autre ?
         if ($wish->getPurchase() !== null) {
             $this->addFlash('error', 'Ce cadeau a déjà été pris.');
@@ -214,7 +271,7 @@ class WishlistController extends AbstractController
 
     #[Route('/purchase/{id}/cancel', name: 'app_purchase_cancel', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsGranted('ROLE_USER')]
-    public function cancel(Purchase $purchase, Request $request, EntityManagerInterface $em): Response
+    public function cancel(Purchase $purchase, Request $request, EntityManagerInterface $em, FollowRepository $followRepository): Response
     {
         // Protection CSRF
         if (!$this->isCsrfTokenValid('cancel' . $purchase->getId(), $request->request->get('_token'))) {
@@ -224,6 +281,14 @@ class WishlistController extends AbstractController
         // Seul celui qui a acheté peut annuler
         if ($purchase->getBuyer() !== $this->getUser()) {
             throw $this->createAccessDeniedException();
+        }
+
+        // Lecture seule : liste archivée par le propriétaire OU gardée en souvenir
+        $wishlist = $purchase->getWish()->getWishlist();
+        $follow = $followRepository->findOneBy(['follower' => $purchase->getBuyer(), 'wishlist' => $wishlist]);
+        if ($wishlist->isArchived() || ($follow && $follow->isArchived())) {
+            $this->addFlash('error', 'Impossible d\'annuler : la liste est en lecture seule.');
+            return $this->redirect($request->headers->get('referer') ?? $this->generateUrl('app_my_purchases'));
         }
 
         $titre = $purchase->getWish()->getTitle();
@@ -238,10 +303,15 @@ class WishlistController extends AbstractController
 
     #[Route('/my/purchases', name: 'app_my_purchases')]
     #[IsGranted('ROLE_USER')]
-    public function myPurchases(PurchaseRepository $purchaseRepository): Response
+    public function myPurchases(#[CurrentUser] User $user, PurchaseRepository $purchaseRepository, FollowRepository $followRepository): Response
     {
         return $this->render('wishlist/my_purchases.html.twig', [
-            'purchases' => $purchaseRepository->findBy(['buyer' => $this->getUser()], ['createdAt' => 'DESC']),
+            'purchases' => $purchaseRepository->findBy(['buyer' => $user], ['createdAt' => 'DESC']),
+            // Id des listes que je garde en souvenir (pour cacher « Annuler »)
+            'souvenirs' => array_map(
+                fn (Follow $f) => $f->getWishlist()->getId(),
+                $followRepository->findBy(['follower' => $user, 'archived' => true])
+            ),
         ]);
     }
 
@@ -281,7 +351,7 @@ class WishlistController extends AbstractController
         }
 
         // Nouveau code aléatoire à 4 chiffres (ex : 0427)
-        $wishlist->setAccessCode(str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT));
+        $wishlist->setAccessCode($this->genererCode());
         $em->flush();
 
         $this->addFlash('success', 'Nouveau code généré. Pense à renvoyer le message.');
@@ -349,5 +419,11 @@ class WishlistController extends AbstractController
         if ($wishlist->getOwner() !== $this->getUser()) {
             throw $this->createAccessDeniedException();
         }
+    }
+
+    // Code d'accès aléatoire à 4 chiffres (ex : 0427)
+    private function genererCode(): string
+    {
+        return str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
     }
 }

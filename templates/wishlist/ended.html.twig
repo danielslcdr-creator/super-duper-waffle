@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Événement passé{% endblock %}
+
+{% block body %}
+    {# Liste archivée, ouverte par quelqu'un qui n'y a jamais participé #}
+    <h1>{{ wishlist.name }}</h1>
+    <p>Événement passé : cette wishlist de {{ wishlist.owner.name }} est terminée.</p>
+    <p><a href="{{ path('app_wishlist_new') }}">Crée ta propre wishlist !</a></p>
+{% endblock %}
