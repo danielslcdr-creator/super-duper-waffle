@@ -249,8 +249,11 @@ class WishlistController extends AbstractController
     #[IsGranted('ROLE_USER')]
     public function myWishlists(#[CurrentUser] User $user): Response
     {
+        $listes = $user->getWishlists();
+
         return $this->render('wishlist/my_wishlists.html.twig', [
-            'wishlists' => $user->getWishlists(),
+            'ouvertes' => $listes->filter(fn (Wishlist $w) => !$w->isArchived()),
+            'archivees' => $listes->filter(fn (Wishlist $w) => $w->isArchived()),
         ]);
     }
 
@@ -283,5 +286,68 @@ class WishlistController extends AbstractController
 
         $this->addFlash('success', 'Nouveau code généré. Pense à renvoyer le message.');
         return $this->redirectToRoute('app_my_wishlists');
+    }
+
+    #[Route('/wishlist/{id}/archive', name: 'app_wishlist_archive', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_USER')]
+    public function archive(Wishlist $wishlist, Request $request, EntityManagerInterface $em, FollowRepository $followRepository): Response
+    {
+        $this->verifierProprietaire($wishlist, $request, 'archive');
+
+        $wishlist->setArchived(true);
+
+        // Les souvenirs qui étaient « remontés » redescendent
+        foreach ($followRepository->findBy(['wishlist' => $wishlist, 'archived' => true]) as $follow) {
+            $follow->setPendingReopen(false);
+        }
+        $em->flush();
+
+        $this->addFlash('success', '« ' . $wishlist->getName() . ' » est archivée.');
+        return $this->redirectToRoute('app_my_wishlists');
+    }
+
+    #[Route('/wishlist/{id}/reopen', name: 'app_wishlist_reopen', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_USER')]
+    public function reopen(Wishlist $wishlist, Request $request, EntityManagerInterface $em, FollowRepository $followRepository): Response
+    {
+        $this->verifierProprietaire($wishlist, $request, 'reopen');
+
+        $wishlist->setArchived(false);
+
+        // Ceux qui la gardaient en souvenir : elle remonte chez eux
+        foreach ($followRepository->findBy(['wishlist' => $wishlist, 'archived' => true]) as $follow) {
+            $follow->setPendingReopen(true);
+        }
+        $em->flush();
+
+        $this->addFlash('success', '« ' . $wishlist->getName() . ' » est réouverte.');
+        return $this->redirectToRoute('app_my_wishlists');
+    }
+
+    #[Route('/wishlist/{id}/delete', name: 'app_wishlist_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_USER')]
+    public function delete(Wishlist $wishlist, Request $request, EntityManagerInterface $em): Response
+    {
+        $this->verifierProprietaire($wishlist, $request, 'delete');
+
+        $nom = $wishlist->getName();
+        // Doctrine supprime les cadeaux (orphanRemoval) et leurs achats (cascade),
+        // MySQL supprime les participations (ON DELETE CASCADE)
+        $em->remove($wishlist);
+        $em->flush();
+
+        $this->addFlash('success', '« ' . $nom . ' » a été supprimée définitivement.');
+        return $this->redirectToRoute('app_my_wishlists');
+    }
+
+    // Vérifie le jeton CSRF et que l'utilisateur est bien le propriétaire
+    private function verifierProprietaire(Wishlist $wishlist, Request $request, string $action): void
+    {
+        if (!$this->isCsrfTokenValid($action . $wishlist->getId(), $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        if ($wishlist->getOwner() !== $this->getUser()) {
+            throw $this->createAccessDeniedException();
+        }
     }
 }

@@ -1,0 +1,7 @@
+{# Formulaire « Supprimer définitivement » (inclus dans les listes ouvertes et archivées) #}
+<form method="post" action="{{ path('app_wishlist_delete', {id: wishlist.id}) }}"
+      onsubmit="return confirm('Supprimer « {{ wishlist.name|e('js') }} » ?')
+                && confirm('Vraiment ? Tout sera effacé : cadeaux, achats et participations. Action irréversible.')">
+    <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ wishlist.id) }}">
+    <button type="submit">Supprimer définitivement</button>
+</form>

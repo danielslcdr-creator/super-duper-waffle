@@ -6,7 +6,7 @@
     <h1>{{ wishlist.name }}</h1>
 
     {% if estProprietaire %}
-        <p>Ma liste</p>
+        <p>Ma liste{% if wishlist.archived %} — <em>Liste archivée</em>{% endif %}</p>
     {% else %}
         <p>Wishlist de {{ wishlist.owner.name }}</p>
     {% endif %}

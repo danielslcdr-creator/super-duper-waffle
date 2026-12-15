@@ -9,8 +9,9 @@
         <p class="success">{{ message }}</p>
     {% endfor %}
 
+    <h2>Listes ouvertes</h2>
     <ul>
-        {% for wishlist in wishlists %}
+        {% for wishlist in ouvertes %}
             <li>
                 <a href="{{ path('app_wishlist_show', {id: wishlist.id}) }}">{{ wishlist.name }}</a>
 
@@ -32,9 +33,37 @@
                     <input type="hidden" name="_token" value="{{ csrf_token('regenerate' ~ wishlist.id) }}">
                     <button type="submit">Changer le code</button>
                 </form>
+
+                {# Archiver : événement terminé #}
+                <form method="post" action="{{ path('app_wishlist_archive', {id: wishlist.id}) }}"
+                      onsubmit="return confirm('Archiver « {{ wishlist.name|e('js') }} » ? Plus personne ne pourra acheter de cadeau.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('archive' ~ wishlist.id) }}">
+                    <button type="submit">Archiver</button>
+                </form>
+
+                {% include 'wishlist/_delete_form.html.twig' %}
             </li>
         {% else %}
-            <li>Tu n'as pas encore de liste.</li>
+            <li>Aucune liste ouverte.</li>
+        {% endfor %}
+    </ul>
+
+    <h2>Listes archivées</h2>
+    <ul>
+        {% for wishlist in archivees %}
+            <li>
+                <a href="{{ path('app_wishlist_show', {id: wishlist.id}) }}">{{ wishlist.name }}</a>
+
+                {# Réouvrir #}
+                <form method="post" action="{{ path('app_wishlist_reopen', {id: wishlist.id}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('reopen' ~ wishlist.id) }}">
+                    <button type="submit">Réouvrir</button>
+                </form>
+
+                {% include 'wishlist/_delete_form.html.twig' %}
+            </li>
+        {% else %}
+            <li>Aucune liste archivée.</li>
         {% endfor %}
     </ul>
 {% endblock %}
