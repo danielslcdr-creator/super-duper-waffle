@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ wishlist.name }}{% endblock %}
+
+{% block body %}
+    <h1>{{ wishlist.name }}</h1>
+    <p>Wishlist de {{ wishlist.owner.name }}</p>
+
+    {% if not app.user %}
+        <p class="bandeau">Crée un compte pour participer à cette wishlist !</p>
+    {% endif %}
+
+    <ul>
+        {% for wish in wishlist.wishes %}
+            {% if wish.purchase is null %}
+                <li onclick="document.getElementById('popup').showModal()">
+                    {{ wish.title }}
+                    {% if app.user %}
+                        <p>{{ wish.description }}</p>
+                    {% endif %}
+                </li>
+            {% endif %}
+        {% else %}
+            <li>Aucun cadeau pour l'instant.</li>
+        {% endfor %}
+    </ul>
+
+    {% if not app.user %}
+        <dialog id="popup">
+            <p>Crée un compte pour participer à la wishlist de {{ wishlist.owner.name }} !</p>
+            <a href="#">Créer un compte</a>
+            <button onclick="this.closest('dialog').close()">Plus tard</button>
+        </dialog>
+    {% endif %}
+{% endblock %}
